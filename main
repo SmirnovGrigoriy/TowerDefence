@@ -1,32 +1,27 @@
 # -*- coding: utf-8 -*-
 """
 =======================================================================
-  ЗОМБИ-КОРИДОР · v6 «QUARANTINE — 50 СЕКТОРОВ»
+  ЗОМБИ-КОРИДОР · v7 «QUARANTINE — 50 СЕКТОРОВ»
   tower defense на Python + pygame
 =======================================================================
   Запуск:  pip install pygame   →   python zombie_corridor.py
 
-  ЧТО В ЭТОЙ ВЕРСИИ
-   * ПОЧИНЕНЫ ЛЕЧАЩИЕСЯ ЗОМБИ. Регенераторы и шаманы больше не
-     бессмертны: горение режет любое лечение до 25%, яд до 55%,
-     разъедание до 45%. Лечение нескольких шаманов НЕ складывается —
-     работает только самый сильный источник. Огнемёт и термит теперь
-     уверенно выжигают регенераторов, шаманов и барьерщиков.
-   * ВРЕМЕННОЕ УСИЛЕНИЕ ПУШКИ ЗА МОНЕТЫ. Выберите пушку и нажмите B
-     (или кнопку «УСИЛ.»): 6 секунд скорострельности x2, у лазера
-     урон/с x1.8. Повторная покупка продлевает эффект до 10 секунд.
-     Цена — 35% стоимости пушки. Кольцо и дуга таймера видны на пушке.
-   * 50 секторов, 30 силуэтов карт + 20 реверсных маршрутов, плавная
-     кривая сложности, 15 пушек, 15 видов зомби, три сложности.
-   * Производительность: кэш текста и спрайтов, лестница радиусов
-     света, бюджет источников, лимиты частиц и зомби, запечённое
-     прокручиваемое меню, отсечение по полю, авто-качество, счётчик FPS.
+  БАЛАНС v7: Рельса 150→100 урона, Плазма 120→80. Пробитие линии и
+  сплэш сохранены, но эти пушки больше не выкашивают волну целиком.
+
+  Лечение зомби подавляется: горение до 25%, яд до 55%, разъедание до 45%.
+  Шаманы не складывают лечение — работает сильнейший источник.
+  B — временное усиление пушки за монеты: 6 с темпа x2 (луч x1.8),
+  цена 35% стоимости, продление до 10 с.
+
+  50 секторов · 30 карт + 20 реверсов · 15 пушек · 15 зомби · 3 сложности.
+  Кэши текста/спрайтов, бюджет света, лимиты частиц, запечённое меню,
+  отсечение по полю, авто-качество, счётчик FPS.
 
   УПРАВЛЕНИЕ
-    ЛКМ / 1-6 — выбрать пушку · ЛКМ по площадке — поставить
-    ЛКМ по пушке — панель: B усилить · U улучшить · X продать (70%)
-    N — волна досрочно (+монеты) · Space — пауза · F — x1/x2/x3
-    M — звук · ПКМ / Esc — отмена · Esc — меню · колесо/↑↓ — прокрутка
+    ЛКМ / 1-6 — пушка · ЛКМ по площадке — поставить · ЛКМ по пушке — панель
+    B усилить · U улучшить · X продать (70%) · N волна досрочно
+    Space пауза · F x1/x2/x3 · M звук · ПКМ/Esc отмена · Esc меню
 =======================================================================
 """
 
@@ -50,7 +45,6 @@ FIELD_BOT = H - SHOP_H
 FIELD_RECT = pygame.Rect(0, FIELD_TOP, W, FIELD_BOT - FIELD_TOP)
 HW = 46
 SLOT_R = 23
-
 HEADER_H = 108
 FOOTER_H = 56
 MENU_VP = pygame.Rect(0, HEADER_H, W - 16, H - FOOTER_H - HEADER_H)
@@ -104,8 +98,7 @@ def angdiff(a, b):
 
 def mix(c1, c2, t):
     t = clamp(t, 0, 1)
-    return (int(c1[0] + (c2[0] - c1[0]) * t),
-            int(c1[1] + (c2[1] - c1[1]) * t),
+    return (int(c1[0] + (c2[0] - c1[0]) * t), int(c1[1] + (c2[1] - c1[1]) * t),
             int(c1[2] + (c2[2] - c1[2]) * t))
 
 
@@ -248,10 +241,10 @@ TOWERS = {
                      splash=70, burn=(11, 3.0), color=(255, 140, 90), desc="Навесной термит: сплэш + горение."),
     "laser": dict(name="Лазер", cost=300, dmg=45, rate=0, rng=195, mode="beam", pierce=True,
                   color=(255, 96, 132), desc="Луч: урон/с растёт до x1.8 на цели."),
-    "plasma": dict(name="Плазма", cost=340, dmg=120, rate=0.42, rng=260, mode="bullet", speed=330,
-                   splash=88, pierce=True, color=PLASMA, desc="Сгусток: сплэш 88 и пробой брони/щита."),
-    "rail": dict(name="Рельса", cost=380, dmg=150, rate=0.36, rng=400, mode="rail", pierce=True,
-               color=(255, 214, 120), desc="Пробивает всех зомби на линии."),
+    "plasma": dict(name="Плазма", cost=340, dmg=80, rate=0.42, rng=260, mode="bullet", speed=330,
+                   splash=88, pierce=True, color=PLASMA, desc="Сплэш 88 и пробой брони/щита. Урон умеренный."),
+    "rail": dict(name="Рельса", cost=380, dmg=100, rate=0.36, rng=400, mode="rail", pierce=True,
+               color=(255, 214, 120), desc="Пробивает всю линию. Урон умеренный."),
 }
 TOWER_UNLOCK = {"shotgun": 4, "thermite": 12, "corrosive": 16, "flak": 8, "plasma": 14, "laser": 10, "rail": 11}
 
@@ -360,18 +353,15 @@ MAPS = [
 
 
 def hp_scale_for(idx, diff):
-    t = idx / float(N_LEVELS - 1)
-    return (1.0 + 2.20 * (t ** 0.85)) * diff["hp"]
+    return (1.0 + 2.20 * ((idx / float(N_LEVELS - 1)) ** 0.85)) * diff["hp"]
 
 
 def rew_scale_for(idx, diff):
-    t = idx / float(N_LEVELS - 1)
-    return (1.0 + 0.90 * t) * diff["coins"]
+    return (1.0 + 0.90 * (idx / float(N_LEVELS - 1))) * diff["coins"]
 
 
 def spd_scale_for(idx, diff):
-    t = idx / float(N_LEVELS - 1)
-    return (1.0 + 0.16 * t) * diff["spd"]
+    return (1.0 + 0.16 * (idx / float(N_LEVELS - 1))) * diff["spd"]
 
 
 def make_loadout(idx, rng):
@@ -389,8 +379,7 @@ def make_loadout(idx, rng):
     def ok(k):
         return TOWER_UNLOCK.get(k, 0) <= idx
 
-    out = [rng.choice([k for k in ("cannon", "mg", "shotgun") if ok(k)])]
-    out.append("frost")
+    out = [rng.choice([k for k in ("cannon", "mg", "shotgun") if ok(k)]), "frost"]
     aoe = [k for k in ("mortar", "flame", "flak", "thermite", "plasma") if ok(k) and k not in out]
     out += rng.sample(aoe, min(2, len(aoe)))
     pierce = [k for k in ("sniper", "laser", "rail", "poison", "plasma") if ok(k) and k not in out]
@@ -408,20 +397,15 @@ def make_pool(idx):
     pool = []
     for kind, unlock, weight in UNLOCK:
         if idx >= unlock:
-            w = weight
-            if kind == "walker":
-                w = max(1.0, weight - idx * 0.035)
+            w = max(1.0, weight - idx * 0.035) if kind == "walker" else weight
             pool.append((kind, w))
     return pool
 
 
 def weighted_pick(pool, k, rng):
-    items = list(pool)
-    out = []
+    items, out = list(pool), []
     for _ in range(min(k, len(items))):
-        tot = sum(w for _, w in items)
-        r = rng.uniform(0, tot)
-        acc = 0.0
+        r, acc = rng.uniform(0, sum(w for _, w in items)), 0.0
         for i, (kind, w) in enumerate(items):
             acc += w
             if r <= acc:
@@ -439,8 +423,7 @@ def gen_waves(count, n_waves, pool, n_boss, rng):
     for i in range(n_waves):
         n = sizes[i]
         kinds = weighted_pick(pool, 2 if n < 26 else 3, rng)
-        groups = []
-        rem = n
+        groups, rem = [], n
         for j, kind in enumerate(kinds):
             share = rem if j == len(kinds) - 1 else max(1, int(rem * rng.uniform(.35, .6)))
             share = max(1, min(share, rem))
@@ -470,14 +453,12 @@ def build_levels():
         loadout = make_loadout(idx, rng)
         avg_cost = sum(TOWERS[k]["cost"] for k in loadout) / float(len(loadout))
         n_waves = 5 + int(round(idx * 7.0 / (N_LEVELS - 1)))
-        t = idx / float(N_LEVELS - 1)
-        rs = 1.0 + 0.90 * t
+        rs = 1.0 + 0.90 * (idx / float(N_LEVELS - 1))
         start = int(round(avg_cost * 1.9))
         bonus = int(round(10 + idx * 0.6))
         income = slots * avg_cost * 1.42
         kills = max(220.0, income - start - n_waves * bonus)
-        base_hp = (kills / rs) * 18.5
-        base_hp *= 0.55 + 0.45 * min(1.0, idx / 6.0)
+        base_hp = (kills / rs) * 18.5 * (0.55 + 0.45 * min(1.0, idx / 6.0))
         pool = make_pool(idx)
         avg_hp = sum(ZOMBIES[k]["hp"] * w for k, w in pool) / sum(w for _, w in pool)
         n_boss = 0 if idx < 5 else 1 + idx // 18
@@ -523,8 +504,7 @@ class Audio:
         n = max(1, int(self.rate * dur))
         buf = array.array('h')
         for i in range(n):
-            t = i / self.rate
-            buf.append(int(clamp(fn(t, dur), -1.0, 1.0) * 31000 * vol))
+            buf.append(int(clamp(fn(i / self.rate, dur), -1.0, 1.0) * 31000 * vol))
         return pygame.mixer.Sound(buffer=buf.tobytes())
 
     def _build(self):
@@ -598,16 +578,10 @@ GLOW_LADDER = (6, 10, 14, 20, 26, 34, 44, 56, 70, 88, 110, 140, 180)
 
 class Art:
     def __init__(self):
-        self._glow = {}
-        self._zb = {}
-        self._zr = {}
-        self._tur = {}
-        self._tr = {}
-        self._mini_t = {}
-        self._card_t = {}
-        self._mini_z = {}
-        self._tiny_z = {}
-        self._shadow = {}
+        self._glow, self._zb, self._zr = {}, {}, {}
+        self._tur, self._tr = {}, {}
+        self._mini_t, self._card_t = {}, {}
+        self._mini_z, self._tiny_z, self._shadow = {}, {}, {}
         self.base = self._make_base()
         self.shell = [pygame.transform.rotate(self._make_shell(), a) for a in range(0, 360, 15)]
         self.shard = [pygame.transform.rotate(self._make_shard(), a) for a in range(0, 360, 15)]
@@ -622,8 +596,7 @@ class Art:
             s = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
             n = max(4, radius // 3)
             for i in range(n, 0, -1):
-                pygame.draw.circle(s, (color[0], color[1], color[2], a), (radius, radius),
-                                   max(1, int(radius * i / n)))
+                pygame.draw.circle(s, (color[0], color[1], color[2], a), (radius, radius), max(1, int(radius * i / n)))
             s = s.convert_alpha()
             self._glow[key] = s
         return s
@@ -633,8 +606,7 @@ class Art:
             return
         if pos[0] < -180 or pos[0] > W + 180 or pos[1] < FIELD_TOP - 180 or pos[1] > FIELD_BOT + 180:
             return
-        want = max(4, int(radius))
-        r = GLOW_LADDER[-1]
+        want, r = max(4, int(radius)), GLOW_LADDER[-1]
         for cand in GLOW_LADDER:
             if cand >= want:
                 r = cand
@@ -677,8 +649,7 @@ class Art:
         s = pygame.Surface((D, D), pygame.SRCALPHA)
         c = Vector2(D / 2, D / 2)
         ph = frame * math.pi / 2
-        dk = mix(col, (0, 0, 0), .55)
-        lt = mix(col, (255, 255, 255), .28)
+        dk, lt = mix(col, (0, 0, 0), .55), mix(col, (255, 255, 255), .28)
 
         legs = 3 if kind in ("mite", "hive") else 2
         for sgn in (-1, 1):
@@ -725,8 +696,7 @@ class Art:
                       for i in range(6)]
             pygame.draw.polygon(s, (58, 84, 100) if kind == "bulwark" else (48, 74, 116), hexpts)
             pygame.draw.polygon(s, (104, 146, 172) if kind == "bulwark" else (128, 186, 232), hexpts, 2)
-            inner = [ip(c + (Vector2(p) - c) * .6) for p in hexpts]
-            pygame.draw.polygon(s, (76, 112, 134), inner)
+            pygame.draw.polygon(s, (76, 112, 134), [ip(c + (Vector2(p) - c) * .6) for p in hexpts])
             for i in range(3):
                 pygame.draw.circle(s, CYAN, ip(c + Vector2(-r * .3 + i * r * .3, 0)), 2)
             if kind == "warden":
@@ -851,15 +821,15 @@ class Art:
         pts = [(c + math.cos(math.pi / 8 + i * math.pi / 4) * 25,
                 c + math.sin(math.pi / 8 + i * math.pi / 4) * 25) for i in range(8)]
         pygame.draw.polygon(s, (14, 16, 18), pts)
-        inner = [(c + (p[0] - c) * .92, c + (p[1] - c) * .92) for p in pts]
-        pygame.draw.polygon(s, STEEL_DK, inner)
+        pygame.draw.polygon(s, STEEL_DK, [(c + (p[0] - c) * .92, c + (p[1] - c) * .92) for p in pts])
         inner2 = [(c + (p[0] - c) * .74, c + (p[1] - c) * .74) for p in pts]
         pygame.draw.polygon(s, (58, 63, 70), inner2)
         pygame.draw.polygon(s, (86, 93, 102), inner2, 1)
         for i in range(6):
             a = i * math.pi / 3
-            pygame.draw.circle(s, (104, 112, 122), (int(c + math.cos(a) * 20), int(c + math.sin(a) * 20)), 2)
-            pygame.draw.circle(s, (28, 31, 35), (int(c + math.cos(a) * 20), int(c + math.sin(a) * 20)), 2, 1)
+            q = (int(c + math.cos(a) * 20), int(c + math.sin(a) * 20))
+            pygame.draw.circle(s, (104, 112, 122), q, 2)
+            pygame.draw.circle(s, (28, 31, 35), q, 2, 1)
         pygame.draw.circle(s, (32, 36, 40), (int(c), int(c)), 15, 2)
         return s.convert_alpha()
 
@@ -1225,7 +1195,6 @@ class Zombie:
 
     @property
     def heal_factor(self):
-        """Горение / яд / разъедание подавляют любое лечение."""
         f = 1.0
         if self.burn_t > 0:
             f = min(f, 0.25)
@@ -1346,11 +1315,9 @@ class Zombie:
                     game.effects.append(Effect("ring", .3, pos=Vector2(best.pos), r0=6, r1=32, col=(196, 232, 96)))
                     game.app.audio.play("acid")
 
+        sp = self.base_speed * mul_sp * (self.slow_f if self.slow_t > 0 else 1.0)
         if self.slow_t > 0:
             self.slow_t -= dt
-            sp = self.base_speed * self.slow_f * mul_sp
-        else:
-            sp = self.base_speed * mul_sp
         self.cur_speed = sp
         self.dist += sp * dt
         if self.dist >= game.path.length:
@@ -1380,8 +1347,7 @@ class Zombie:
         if self.pos.x < -60 or self.pos.x > W + 60:
             return
         n = Vector2(-self.dir.y, self.dir.x)
-        bob = math.sin(self.anim * 2) * 1.6
-        p = self.pos + n * math.sin(self.anim) * 2 + Vector2(0, bob)
+        p = self.pos + n * math.sin(self.anim) * 2 + Vector2(0, math.sin(self.anim * 2) * 1.6)
         sh = ART.shadow(int(self.r * 1.15))
         s.blit(sh, sh.get_rect(center=(int(self.pos.x) + 2, int(self.pos.y) + int(self.r * .55))))
         frame = int(self.anim * 1.6) % 4
@@ -1413,7 +1379,6 @@ class Zombie:
         elif self.kind == "warden":
             pygame.draw.circle(fx, (*CYAN, 45), ip(p), self.d["ward_rng"], 1)
 
-        # индикатор подавленного лечения
         if self.kind in HEALERS and self.heal_factor < 1.0:
             q = p + Vector2(0, -self.r - 20)
             pygame.draw.circle(fx, (*CRIMSON, 210), ip(q), 6, 2)
@@ -1424,7 +1389,6 @@ class Zombie:
             hexpts = [ip(p + Vector2(math.cos(i * math.pi / 3 + t * .6), math.sin(i * math.pi / 3 + t * .6))
                          * (self.r + 7)) for i in range(6)]
             pygame.draw.polygon(fx, (*CYAN, int(60 + 130 * k)), hexpts, 2)
-
         if self.slow_t > 0:
             pygame.draw.circle(fx, (*CYAN, 130), ip(p), self.r + 4, 2)
 
@@ -1491,7 +1455,7 @@ class Projectile:
         plasma = self.kind == "plasma"
         thermite = self.kind == "thermite"
         game.app.audio.play("plasma" if plasma else "boom")
-        game.add_shake(3.6 if plasma else 3.0)
+        game.add_shake(3.2 if plasma else 3.0)
         col = PLASMA if plasma else ((255, 150, 90) if thermite else (255, 190, 110))
         game.effects.append(Effect("shock", .34, pos=Vector2(self.pos), r0=8, r1=self.splash * 1.25, col=col))
         game.effects.append(Effect("flash", .22, pos=Vector2(self.pos), r=self.splash * 1.5, col=col))
@@ -1566,8 +1530,7 @@ class Projectile:
         if self.arc:
             pygame.draw.ellipse(s, (18, 18, 20), (self.pos.x - 7, self.pos.y - 3, 14, 6))
             p = self.pos - Vector2(0, self.h)
-            img = ART.shell[self.spin]
-            s.blit(img, img.get_rect(center=ip(p)))
+            s.blit(ART.shell[self.spin], ART.shell[self.spin].get_rect(center=ip(p)))
             ART.light(light, p, 16, (255, 170, 90) if self.kind != "thermite" else (255, 120, 60), .7)
             return
         if len(self.trail) > 1:
@@ -1575,10 +1538,10 @@ class Projectile:
                 a = int(150 * (i + 1) / len(self.trail))
                 pygame.draw.line(fx, (*self.color, a), ip(self.trail[i]), ip(self.trail[i + 1]), 2)
         if self.kind == "plasma":
-            pygame.draw.circle(s, mix(PLASMA, (0, 0, 0), .4), ip(self.pos), 8)
-            pygame.draw.circle(s, PLASMA, ip(self.pos), 6)
-            pygame.draw.circle(s, (240, 255, 250), ip(self.pos), 3)
-            ART.light(light, self.pos, 34, PLASMA, 1.0)
+            pygame.draw.circle(s, mix(PLASMA, (0, 0, 0), .4), ip(self.pos), 7)
+            pygame.draw.circle(s, PLASMA, ip(self.pos), 5)
+            pygame.draw.circle(s, (240, 255, 250), ip(self.pos), 2)
+            ART.light(light, self.pos, 30, PLASMA, 1.0)
         elif self.slow:
             s.blit(ART.shard[self.spin], ART.shard[self.spin].get_rect(center=ip(self.pos)))
             ART.light(light, self.pos, 18, CYAN, .9)
@@ -1626,8 +1589,7 @@ class Tower:
 
     @property
     def rate(self):
-        base = self.d["rate"] * (1.12 ** (self.level - 1))
-        return base * (2.0 if self.boost_t > 0 else 1.0)
+        return self.d["rate"] * (1.12 ** (self.level - 1)) * (2.0 if self.boost_t > 0 else 1.0)
 
     @property
     def beam_mul(self):
@@ -1772,7 +1734,7 @@ class Tower:
                                        length=self.rng, half=half, col=d["color"]))
         elif mode == "rail":
             snd.play("rail")
-            game.add_shake(2.4)
+            game.add_shake(2.0)
             v = self.target.pos - self.pos
             if v.length() < 1:
                 v = Vector2(1, 0)
@@ -1780,9 +1742,9 @@ class Tower:
             for z in game.zombies:
                 if z.alive and pseg(z.pos, self.pos, end) < z.r + 12:
                     z.damage(self.dmg, True, game, self)
-                    game.effects.append(Effect("flash", .2, pos=Vector2(z.pos), r=40, col=d["color"]))
-            game.effects.append(Effect("beam", .26, a=Vector2(muzzle), b=end, col=d["color"], width=8))
-            game.effects.append(Effect("shock", .3, pos=Vector2(muzzle), r0=6, r1=44, col=d["color"]))
+                    game.effects.append(Effect("flash", .2, pos=Vector2(z.pos), r=34, col=d["color"]))
+            game.effects.append(Effect("beam", .26, a=Vector2(muzzle), b=end, col=d["color"], width=7))
+            game.effects.append(Effect("shock", .3, pos=Vector2(muzzle), r0=6, r1=40, col=d["color"]))
 
     def draw(self, s, fx, light, t, selected=False):
         p = self.pos
@@ -1794,8 +1756,7 @@ class Tower:
             pygame.draw.circle(fx, (*AMBER, 90), ip(p), 26, 1)
         dv = Vector2(math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle)))
         tp = p - dv * self.recoil
-        ang = int(round(self.angle / 6.0)) * 6 % 360
-        img = ART.turret_rot(self.kind, ang)
+        img = ART.turret_rot(self.kind, int(round(self.angle / 6.0)) * 6 % 360)
         s.blit(img, img.get_rect(center=ip(tp)))
         for i in range(self.level):
             q = p + Vector2(-8 + i * 8, 20)
@@ -1807,8 +1768,7 @@ class Tower:
                             -math.pi / 2, -math.pi / 2 + 2 * math.pi * frac, 3)
             for i in range(3):
                 a = t * 7 + i * 2.09
-                q = p + Vector2(math.cos(a), math.sin(a)) * 30
-                pygame.draw.circle(fx, (255, 232, 160, 220), ip(q), 2)
+                pygame.draw.circle(fx, (255, 232, 160, 220), ip(p + Vector2(math.cos(a), math.sin(a)) * 30), 2)
             ART.light(light, p, 44, AMBER, .5 + .3 * math.sin(t * 12))
         if self.stun > 0:
             pygame.draw.circle(fx, (30, 34, 24, 130), ip(p), 22)
@@ -1859,11 +1819,7 @@ class Game:
         self.lives = max(8, self.cfg["lives"] + diff["lives"])
         self.max_lives = self.lives
         self.wave_bonus = max(5, int(round(self.cfg["bonus"] * diff["coins"])))
-
-        self.zombies = []
-        self.pending = []
-        self.projectiles = []
-        self.effects = []
+        self.zombies, self.pending, self.projectiles, self.effects = [], [], [], []
         self.spawn_queue = []
         self.wave_i = -1
         self.wave_time = 0.0
@@ -1873,33 +1829,25 @@ class Game:
         self.speed = 1
         self.paused = False
         self.result = None
-        self.killed = 0
-        self.leaked = 0
-        self.earned = 0
-        self.spent = 0
-        self.boosts = 0
+        self.killed = self.leaked = self.earned = self.spent = self.boosts = 0
         self.sel_type = None
         self.sel_slot = None
         self.banner = None
         self.msg = None
-        self.hurt = 0.0
-        self.coin_pulse = 0.0
-        self.shake = 0.0
+        self.hurt = self.coin_pulse = self.shake = 0.0
 
         rnd = random.Random(1000 + idx)
         self.lamps = []
         d, side = 120.0, 1
         while d < self.path.length - 90:
             pos, dv = self.path.at(d)
-            n = Vector2(-dv.y, dv.x)
-            self.lamps.append((pos + n * side * (HW + 6), rnd.uniform(0, 6.28)))
+            self.lamps.append((pos + Vector2(-dv.y, dv.x) * side * (HW + 6), rnd.uniform(0, 6.28)))
             side = -side
             d += 210
         self.dust = [[Vector2(rnd.uniform(0, W), rnd.uniform(FIELD_TOP, FIELD_BOT)),
                       Vector2(rnd.uniform(-9, 9), rnd.uniform(-6, 6)), rnd.uniform(.6, 1.9), rnd.randint(20, 70)]
                      for _ in range(46)]
-        self.vents = []
-        tries = 0
+        self.vents, tries = [], 0
         while len(self.vents) < 3 and tries < 300:
             tries += 1
             p = Vector2(rnd.uniform(90, W - 90), rnd.uniform(FIELD_TOP + 40, FIELD_BOT - 40))
@@ -2007,9 +1955,8 @@ class Game:
             n = Vector2(-dv.y, dv.x)
             col = AMBER if i % 2 == 0 else (32, 30, 26)
             for sgn in (-1, 1):
-                a = pos + n * sgn * (HW + 1)
-                b = pos + n * sgn * (HW + 6) + dv * 7
-                pygame.draw.line(bg, mul(col, .75), ip(a), ip(b), 4)
+                pygame.draw.line(bg, mul(col, .75), ip(pos + n * sgn * (HW + 1)),
+                                 ip(pos + n * sgn * (HW + 6) + dv * 7), 4)
             d += 13
             i += 1
 
@@ -2042,10 +1989,8 @@ class Game:
 
         grime = pygame.Surface((W, H), pygame.SRCALPHA)
         for _ in range(55):
-            dd = rnd.uniform(0, self.path.length)
-            pos, dv = self.path.at(dd)
-            n = Vector2(-dv.y, dv.x)
-            p = pos + n * rnd.uniform(-HW + 8, HW - 8)
+            pos, dv = self.path.at(rnd.uniform(0, self.path.length))
+            p = pos + Vector2(-dv.y, dv.x) * rnd.uniform(-HW + 8, HW - 8)
             rr = rnd.randint(8, 26)
             pygame.draw.ellipse(grime, (18, 16, 14, rnd.randint(14, 36)), (p.x - rr, p.y - rr // 2, rr * 2, rr))
         bg.blit(grime, (0, 0))
@@ -2079,9 +2024,8 @@ class Game:
             quad = [pos + n * HW + dv * 7, pos - n * HW + dv * 7, pos - n * HW - dv * 7, pos + n * HW - dv * 7]
             pygame.draw.polygon(bg, mul(col, .55), [ip(p) for p in quad])
             for k in range(-3, 4):
-                a = pos + n * (k * 13) - dv * 6
-                b = pos + n * (k * 13 + 6) + dv * 6
-                pygame.draw.line(bg, mul(col, .9), ip(a), ip(b), 3)
+                pygame.draw.line(bg, mul(col, .9), ip(pos + n * (k * 13) - dv * 6),
+                                 ip(pos + n * (k * 13 + 6) + dv * 6), 3)
             txt(bg, label, F13, col, (pos.x, pos.y - HW - 20), "midbottom", shadow=(10, 12, 10))
 
         vig = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -2282,9 +2226,8 @@ class Game:
         self.add_shake(1.8)
         self.effects.append(Effect("shock", .45, pos=Vector2(t.pos), r0=10, r1=58, col=AMBER))
         self.effects.append(Effect("flash", .3, pos=Vector2(t.pos), r=60, col=AMBER))
-        label = "ТЕМП x2" if t.d["mode"] != "beam" else "ЛУЧ x1.8"
         self.effects.append(Effect("text", 1.1, pos=Vector2(t.pos.x, t.pos.y - 36),
-                                   s=label, col=AMBER, font=F16))
+                                   s="ЛУЧ x1.8" if t.d["mode"] == "beam" else "ТЕМП x2", col=AMBER, font=F16))
         for _ in range(10):
             self.effects.append(Effect("spark", .5, pos=Vector2(t.pos),
                                        vel=Vector2(random.uniform(-110, 110), random.uniform(-150, -30)),
@@ -2352,7 +2295,6 @@ class Game:
         for z in self.zombies:
             z.update(dt, self)
 
-        # Ауры: лечение шаманов НЕ складывается — берём самый сильный источник.
         heal_map = {}
         for src in self.zombies:
             if not src.alive:
@@ -2369,7 +2311,6 @@ class Game:
                     if z.alive and z is not src and dist(z.pos, src.pos) <= src.d["ward_rng"]:
                         z.ward_t = .2
                         z.ward_amt = src.d["ward"]
-
         for z, heal in heal_map.items():
             if z.alive:
                 z.hp = min(z.max_hp, z.hp + heal * z.heal_factor)
@@ -2399,11 +2340,8 @@ class Game:
         return comp
 
     def wave_hp(self, comp):
-        tot = 0.0
-        for k, n in comp.items():
-            zd = ZOMBIES[k]
-            tot += n * (zd["hp"] + zd.get("shield", 0)) * self.hp_scale
-        return tot
+        return sum(n * (ZOMBIES[k]["hp"] + ZOMBIES[k].get("shield", 0)) * self.hp_scale
+                   for k, n in comp.items())
 
     def draw_world(self, app, mouse):
         world, fx, light = app.world, app.fx, app.light
@@ -2500,37 +2438,32 @@ class Game:
         pygame.draw.circle(s, self.diff["col"], (61, 42), 4)
         txt(s, "%s · СЕКТОР %d/50" % (self.diff["name"].upper(), self.idx + 1), F11, self.diff["col"], (70, 35))
 
-        cx = 320
-        draw_coin(s, (cx, 26), 11 + 3 * self.coin_pulse)
-        txt(s, str(self.coins), F20, AMBER, (cx + 18, 15), shadow=(14, 12, 6))
-        txt(s, "МОНЕТЫ", F10, (120, 116, 96), (cx + 18, 38))
-        lx = 420
-        draw_shield(s, (lx, 26), 11 + (2 if self.hurt > 0 else 0), CRIMSON if self.hurt > 0 else (200, 90, 90))
-        txt(s, "%d" % self.lives, F20, CRIMSON if self.lives <= 5 else BONE, (lx + 18, 15), shadow=(14, 8, 8))
-        txt(s, "ЖИЗНИ", F10, (120, 104, 104), (lx + 18, 38))
+        draw_coin(s, (320, 26), 11 + 3 * self.coin_pulse)
+        txt(s, str(self.coins), F20, AMBER, (338, 15), shadow=(14, 12, 6))
+        txt(s, "МОНЕТЫ", F10, (120, 116, 96), (338, 38))
+        draw_shield(s, (420, 26), 11 + (2 if self.hurt > 0 else 0), CRIMSON if self.hurt > 0 else (200, 90, 90))
+        txt(s, "%d" % self.lives, F20, CRIMSON if self.lives <= 5 else BONE, (438, 15), shadow=(14, 8, 8))
+        txt(s, "ЖИЗНИ", F10, (120, 104, 104), (438, 38))
 
         wx = 512
         txt(s, "ВОЛНА %d/%d" % (max(0, self.wave_i + 1), len(self.cfg["waves"])), F16, BONE, (wx, 10))
         n = len(self.cfg["waves"])
         seg_w = max(4, min(11, int(126 / n) - 2))
         for i in range(n):
-            x = wx + i * (seg_w + 2)
             done = i < self.wave_i or (i == self.wave_i and self.state == "prep")
             cur = i == self.wave_i and self.state == "running"
             col = TOXIC if done else (AMBER if cur else (54, 58, 62))
-            pygame.draw.rect(s, col, (x, 36, seg_w, 7), border_radius=2)
+            pygame.draw.rect(s, col, (wx + i * (seg_w + 2), 36, seg_w, 7), border_radius=2)
 
         sx = 656
         if self.state == "prep":
             txt(s, "Старт через %.1f с" % max(0, self.timer), F14, CYAN, (sx, 12))
-            k = 1 - clamp(self.timer / 15.0, 0, 1)
-            barcol = CYAN
+            k, barcol = 1 - clamp(self.timer / 15.0, 0, 1), CYAN
         else:
             left = len(self.spawn_queue) + len(self.zombies)
             txt(s, "Осталось: %d" % left, F14, ASH, (sx, 12))
             total = sum(nn for _, nn, _, _ in self.cfg["waves"][max(0, self.wave_i)])
-            k = 1 - clamp(left / max(1, total), 0, 1)
-            barcol = TOXIC
+            k, barcol = 1 - clamp(left / max(1, total), 0, 1), TOXIC
         pygame.draw.rect(s, (40, 44, 48), (sx, 36, 146, 7), border_radius=3)
         pygame.draw.rect(s, barcol, (sx, 36, max(2, int(146 * k)), 7), border_radius=3)
 
@@ -2604,8 +2537,7 @@ class Game:
                 app.button((r.x + 24 + bw, r.y + 84, bw, 32), "УЛУЧ. U — %d" % c, ("upgrade",),
                            font=F12, enabled=self.coins >= c, col=(44, 76, 54))
             else:
-                app.button((r.x + 24 + bw, r.y + 84, bw, 32), "МАКС. U", ("noop",),
-                           font=F12, enabled=False)
+                app.button((r.x + 24 + bw, r.y + 84, bw, 32), "МАКС. U", ("noop",), font=F12, enabled=False)
             app.button((r.x + 36 + bw * 2, r.y + 84, bw, 32), "ПРОД. X +%d" % t.sell_value(), ("sell",),
                        font=F12, col=(76, 46, 46))
         elif self.sel_type:
@@ -2618,13 +2550,12 @@ class Game:
         else:
             nxt = self.wave_i + 1 if self.state == "prep" else self.wave_i
             comp = self.wave_comp(nxt)
-            total = sum(comp.values())
             head = ("СЛЕДУЮЩАЯ ВОЛНА %d/%d" if self.state == "prep" else "ВОЛНА %d/%d ИДЁТ") % (
                 nxt + 1, len(self.cfg["waves"]))
             pygame.draw.rect(s, (36, 44, 50) if self.state == "prep" else (44, 40, 34),
                              (r.x + 1, r.y + 1, r.width - 2, 26), border_radius=8)
             txt(s, head, F18, CYAN if self.state == "prep" else AMBER, (r.x + 12, r.y + 5))
-            txt(s, "%d зомби · ~%s HP" % (total, kilo(self.wave_hp(comp))), F13, ASH,
+            txt(s, "%d зомби · ~%s HP" % (sum(comp.values()), kilo(self.wave_hp(comp))), F13, ASH,
                 (r.right - 12, r.y + 8), "topright")
             if self.state == "prep":
                 sub = "Старт через %.1f с · N — вызвать сейчас (+%d монет)" % (max(0, self.timer), int(max(0, self.timer)))
@@ -2634,9 +2565,8 @@ class Game:
             txt(s, sub, F13, ASH, (r.x + 12, r.y + 32))
             cw = (r.width - 24) // 2
             for j, kind in enumerate([k for k in ZORDER if k in comp][:6]):
-                col, row = j % 2, j // 2
-                x = r.x + 14 + col * cw
-                y = r.y + 54 + row * 22
+                x = r.x + 14 + (j % 2) * cw
+                y = r.y + 54 + (j // 2) * 22
                 small = ART.tiny_zombie(kind)
                 s.blit(small, small.get_rect(center=(x + 10, y + 10)))
                 txt(s, "%s ×%d" % (ZOMBIES[kind]["name"], comp[kind]), F13, BONE, (x + 24, y + 2))
@@ -2664,8 +2594,8 @@ class Game:
             txt(s, "ПАУЗА", F52, BONE, (W // 2, (FIELD_TOP + FIELD_BOT) // 2 - 16), "center", shadow=(0, 0, 0))
             txt(s, "Space — продолжить  ·  F — скорость  ·  сложность: %s" % self.diff["name"],
                 F16, ASH, (W // 2, (FIELD_TOP + FIELD_BOT) // 2 + 34), "center")
-        fps = app.fps
-        txt(s, "%d FPS" % int(fps), F10, (110, 120, 116) if fps >= 50 else AMBER, (W - 8, FIELD_TOP + 4), "topright")
+        txt(s, "%d FPS" % int(app.fps), F10, (110, 120, 116) if app.fps >= 50 else AMBER,
+            (W - 8, FIELD_TOP + 4), "topright")
 
     def draw(self, app, interactive=True):
         self.draw_world(app, app.mouse if interactive else (-999, -999))
@@ -2708,13 +2638,13 @@ def draw_icon(s, name, c, col=BONE):
         pygame.draw.polygon(s, col, [(x - 4, y - 6), (x + 6, y), (x - 4, y + 6)])
     elif name == "wave":
         pygame.draw.lines(s, col, False, [(x - 7, y + 2), (x - 3, y - 4), (x + 1, y + 3), (x + 5, y - 3), (x + 7, y + 1)], 2)
-    elif name == "sound":
+    elif name in ("sound", "mute"):
         pygame.draw.polygon(s, col, [(x - 6, y - 3), (x - 2, y - 3), (x + 2, y - 7), (x + 2, y + 7), (x - 2, y + 3), (x - 6, y + 3)])
-        pygame.draw.arc(s, col, pygame.Rect(x - 2, y - 7, 12, 14), -1.0, 1.0, 2)
-    elif name == "mute":
-        pygame.draw.polygon(s, col, [(x - 6, y - 3), (x - 2, y - 3), (x + 2, y - 7), (x + 2, y + 7), (x - 2, y + 3), (x - 6, y + 3)])
-        pygame.draw.line(s, CRIMSON, (x + 4, y - 4), (x + 9, y + 4), 2)
-        pygame.draw.line(s, CRIMSON, (x + 9, y - 4), (x + 4, y + 4), 2)
+        if name == "sound":
+            pygame.draw.arc(s, col, pygame.Rect(x - 2, y - 7, 12, 14), -1.0, 1.0, 2)
+        else:
+            pygame.draw.line(s, CRIMSON, (x + 4, y - 4), (x + 9, y + 4), 2)
+            pygame.draw.line(s, CRIMSON, (x + 9, y - 4), (x + 4, y + 4), 2)
     elif name == "home":
         pygame.draw.polygon(s, col, [(x, y - 7), (x + 7, y - 1), (x - 7, y - 1)])
         pygame.draw.rect(s, col, (x - 5, y - 1, 10, 8))
@@ -2745,8 +2675,7 @@ class App:
         init_fonts()
         self.quality = 2
         self.fps = 60.0
-        self._slow = 0
-        self._fast = 0
+        self._slow = self._fast = 0
         self.loading("инициализация графики", 0.02)
         ART = Art()
         self.loading("синтез звука", 0.10)
@@ -2763,8 +2692,7 @@ class App:
         self.menu_surf = None
         self.menu_cards = []
         self.menu_dirty = True
-        self.menu_scroll = 0.0
-        self.menu_target = 0.0
+        self.menu_scroll = self.menu_target = 0.0
         self.scroll_drag = False
         self.scroll_thumb = None
         self.scroll_track = pygame.Rect(W - 13, MENU_VP.y + 4, 9, MENU_VP.height - 8)
@@ -2827,8 +2755,7 @@ class App:
         f = font or F16
         tc = tcol if enabled else (116, 118, 124)
         if ico:
-            tw = f.size(label)[0]
-            lx = r.centerx - (tw + 18) // 2 + 8
+            lx = r.centerx - (f.size(label)[0] + 18) // 2 + 8
             draw_icon(self.screen, ico, (lx - 4, r.centery), tc)
             txt(self.screen, label, f, tc, (lx + 8, r.centery), "midleft")
         else:
@@ -2838,8 +2765,7 @@ class App:
         return r
 
     def start_level(self, i):
-        i = int(clamp(i, 0, N_LEVELS - 1))
-        self.game = Game(self, i)
+        self.game = Game(self, int(clamp(i, 0, N_LEVELS - 1)))
         self.state = "game"
         self.audio.play("ui")
         self.audio.ambience(True)
@@ -2928,14 +2854,12 @@ class App:
         done = self.completed.get(self.diff, set())
         surf = pygame.Surface((MENU_CW, MENU_CH), pygame.SRCALPHA)
         self.menu_cards = []
-
         txt(surf, "ОПЕРАЦИИ · 50 СЕКТОРОВ", F20, BONE, (20, 8))
         txt(surf, "Секторы 1–30 — исходные карты · 31–50 — реверсные маршруты. Сложность растёт плавно.",
             F13, ASH, (330, 14))
         for i, cfg in enumerate(LEVELS):
             r = pygame.Rect(20 + (i % 5) * 248, 44 + (i // 5) * 146, 232, 134)
-            ok = i in done
-            late = i >= 25
+            ok, late = i in done, i >= 25
             panel(surf, r, bg=(26, 30, 32), border=TOXIC if ok else ((96, 72, 104) if late else (58, 66, 70)), radius=10)
             pygame.draw.rect(surf, mul(MAGENTA if late else AMBER, .32), (r.x + 1, r.y + 1, r.width - 2, 22), border_radius=9)
             txt(surf, "СЕКТОР %d" % (i + 1), F16, BONE, (r.x + 10, r.y + 4))
@@ -2962,9 +2886,8 @@ class App:
             surf.blit(ART.mini_zombie(k), ART.mini_zombie(k).get_rect(center=(r.x + 26, r.centery)))
             txt(surf, z["name"], F14, BONE, (r.x + 50, r.y + 6))
             txt(surf, "HP %d" % int(z["hp"] * dm["hp"]), F11, ASH, (r.x + 50, r.y + 26))
-            rw = max(1, int(round(z["reward"] * dm["coins"])))
             draw_coin(surf, (r.x + 116, r.y + 32), 5)
-            txt(surf, "+%d" % rw, F11, AMBER, (r.x + 124, r.y + 26))
+            txt(surf, "+%d" % max(1, int(round(z["reward"] * dm["coins"]))), F11, AMBER, (r.x + 124, r.y + 26))
             note = z["note"]
             if F11.size(note)[0] > 240:
                 note = note[:30] + "…"
@@ -2990,10 +2913,10 @@ class App:
             "Зомби идут от зелёного ВХОДА к красному ВЫХОДУ. Пропущенный — минус жизни (Толстяк/Панцирь/Таран −2, Гигант −6).",
             "Пушка берёт самого передового зомби в радиусе и бьёт его, пока не убьёт или тот не выйдет из радиуса.",
             "B — временное усиление выбранной пушки: 6 секунд темпа x2 (луч x1.8), цена 35% стоимости, продление до 10 с.",
-            "Лечение больше не бесконечно: горение режет его до 25%, яд до 55%, разъедание до 45%. Шаманы не складывают лечение.",
+            "Лечение не бесконечно: горение режет его до 25%, яд до 55%, разъедание до 45%. Шаманы не складывают лечение.",
             "Броня режет урон каждого попадания. Пробой (Снайпер, Лазер, Рельса, Плазма), яд и Разъедатель игнорируют броню и щит.",
+            "Рельса и Плазма ослаблены: урон умеренный, их сила — пробитие линии и сплэш, а не одиночная цель.",
             "Рой, Делитель и Улей — плотные стаи: Мортира, Дробовик, Осколочная, Огнемёт, Термит и Тесла выкашивают их.",
-            "Плевун глушит пушку на 0.9 с, Тень исчезает на 1.1 с, Барьерщик снижает урон по соседям на 35%, Таран рвётся ×2.8.",
             "N — волна досрочно (+монеты), U — улучшить, X — продать (70%), Space — пауза, F — x1/x2/x3, M — звук, Esc — меню.",
         ]
         for j, ln in enumerate(rules):
@@ -3004,6 +2927,9 @@ class App:
 
     def scroll_max(self):
         return max(0, MENU_CH - MENU_VP.height)
+
+    def scroll_by(self, dy):
+        self.menu_target = clamp(self.menu_target + dy, 0, self.scroll_max())
 
     def draw_menu(self, dt):
         if self.menu_dirty or self.menu_surf is None:
@@ -3091,8 +3017,7 @@ class App:
         pygame.draw.rect(s, (46, 54, 56), track, 1, border_radius=5)
         if sm > 0:
             th = max(36, int(track.height * MENU_VP.height / MENU_CH))
-            ty = track.y + int((track.height - th) * (self.menu_scroll / sm))
-            thumb = pygame.Rect(track.x, ty, track.width, th)
+            thumb = pygame.Rect(track.x, track.y + int((track.height - th) * (self.menu_scroll / sm)), track.width, th)
             hov = thumb.collidepoint(self.mouse) or self.scroll_drag
             pygame.draw.rect(s, TOXIC if hov else TOXIC_DK, thumb, border_radius=5)
             pygame.draw.rect(s, mix(TOXIC, (255, 255, 255), .35) if hov else (74, 128, 66), thumb, 1, border_radius=5)
@@ -3141,9 +3066,6 @@ class App:
         if win and gm.idx < N_LEVELS - 1:
             self.button((r.x + 222, by, 180, 42), "ДАЛЬШЕ  N", ("next",), font=F14, col=(44, 78, 54))
         self.button((r.right - 206, by, 176, 42), "В МЕНЮ  Esc", ("menu",), font=F14, col=(70, 46, 46))
-
-    def scroll_by(self, dy):
-        self.menu_target = clamp(self.menu_target + dy, 0, self.scroll_max())
 
     def on_click(self, pos, btn):
         if self.state == "menu":
